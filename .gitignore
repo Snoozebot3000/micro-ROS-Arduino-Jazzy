@@ -1,0 +1,15 @@
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Local build output
+/build/
+/dist/
+*.log
+/temp_Arduino/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
