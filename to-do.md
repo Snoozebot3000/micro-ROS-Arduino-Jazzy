@@ -13,6 +13,8 @@ installing many board cores alone does not provide micro-ROS support for them.
 The target-specific runbooks are in [`docs/mcu-microros/`](./docs/mcu-microros/).
 Each runbook records the upstream generator target, starting profile, archive
 layout, board candidates, and steps needed before publishing a flavor.
+Use the [board-flavor runbook template](./docs/mcu-microros/BOARD_TEMPLATE-microROS-README.md)
+when documenting a new target.
 
 ## Current versioned flavor
 
