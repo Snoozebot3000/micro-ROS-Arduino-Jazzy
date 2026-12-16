@@ -1,0 +1,86 @@
+name: Publish micro-ROS Arduino builder image
+
+on:
+  push:
+    tags:
+      - image-uno-r4-microros-v*
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Immutable semantic version tag to publish (for example 0.1.0)
+        required: true
+        type: string
+        default: 0.1.0
+
+permissions: {}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Validate image version
+        id: release
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          VERSION_INPUT: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            case "$REF_NAME" in
+              image-uno-r4-microros-v*)
+                version="${REF_NAME#image-uno-r4-microros-v}"
+                ;;
+              *)
+                echo "::error::Use image-uno-r4-microros-v<MAJOR.MINOR.PATCH>."
+                exit 1
+                ;;
+            esac
+          else
+            version="$VERSION_INPUT"
+          fi
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Image version must use MAJOR.MINOR.PATCH."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=uno-r4-microros-$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Refuse to overwrite an existing version
+        env:
+          IMAGE: ghcr.io/snoozebot3000/micro-ros-arduino-builder
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if docker buildx imagetools inspect "$IMAGE:$TAG" >/dev/null 2>&1; then
+            echo "::error::Image tag $TAG already exists and will not be overwritten."
+            exit 1
+          fi
+
+      - name: Build and publish image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          push: true
+          tags: ghcr.io/snoozebot3000/micro-ros-arduino-builder:${{ steps.release.outputs.tag }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.description=Community Arduino CLI image with a customized micro-ROS Jazzy library
+            org.opencontainers.image.version=${{ steps.release.outputs.version }}
